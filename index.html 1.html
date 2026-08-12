@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hockey Bench Manager Pro</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #f8fafc;
+            user-select: none;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        /* Field Hockey Turf Styling */
+        .hockey-turf {
+            background: radial-gradient(circle, #15803d 0%, #166534 100%);
+            border: 3px solid rgba(255, 255, 255, 0.9);
+            position: relative;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        /* D-Zone Shooting Circles */
+        .shooting-circle-top {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 55%;
+            height: 26%;
+            border: 2px dashed rgba(255,255,255,0.7);
+            border-top: none;
+            border-bottom-left-radius: 180px;
+            border-bottom-right-radius: 180px;
+            pointer-events: none;
+        }
+
+        .shooting-circle-top-inner {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 42%;
+            height: 20%;
+            border: 2px solid rgba(255,255,255,0.95);
+            border-top: none;
+            border-bottom-left-radius: 140px;
+            border-bottom-right-radius: 140px;
+            pointer-events: none;
+        }
+
+        .shooting-circle-bottom {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 55%;
+            height: 26%;
+            border: 2px dashed rgba(255,255,255,0.7);
+            border-bottom: none;
+            border-top-left-radius: 180px;
+            border-top-right-radius: 180px;
+            pointer-events: none;
+        }
+
+        .shooting-circle-bottom-inner {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 42%;
+            height: 20%;
+            border: 2px solid rgba(255,255,255,0.95);
+            border-bottom: none;
+            border-top-left-radius: 140px;
+            border-top-right-radius: 140px;
+            pointer-events: none;
+        }
+
+        /* Player Tokens & Touch Dragging */
+        .player-token {
+            touch-action: none;
+            cursor: grab;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .player-token:active {
+            cursor: grabbing;
+            z-index: 50 !important;
+            transform: translate(-50%, -50%) scale(1.15);
+        }
+
+        /* Stint Fatigue Warning Animation */
+        @keyframes pulse-warning {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8); }
+            50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+        }
+        .stint-warning {
+            animation: pulse-warning 1.8s infinite;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+
+        /* Taller Field Height for iPad Screen */
+        .ipad-pitch-height {
+            height: 520px !important;
+        }
+        @media (min-height: 800px) {
+            .ipad-pitch-height {
+                height: 560px !important;
+            }
+        }
+        @media (min-height: 950px) {
+            .ipad-pitch-height {
+                height: 600px !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 p-2 sm:p-3">
+
+    <!-- MAIN DASHBOARD CONTAINER -->
+    <div class="max-w-[1550px] mx-auto flex flex-col gap-2">
+
+        <!-- HEADER / MAIN SCOREBOARD BAR -->
+        <header class="bg-slate-900 border border-slate-800 rounded-xl p-2 shadow-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                
+                <!-- TEAM TITLE & MATCH INFO -->
+                <div class="flex items-center gap-2">
+                    <div class="p-1.5 bg-blue-600 rounded-lg text-white shadow">
+                        <i data-lucide="shield" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
+                            BENCH MANAGER <span class="text-[9px] bg-blue-500/20 text-blue-400 border border-blue-500/30 px-1.5 py-0.5 rounded-full">PRO</span>
+                        </h1>
+                        <div class="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
+                            <span class="text-slate-200" id="teamNameDisplay">SSBJ Thunderbolts</span>
+                            <span>vs</span>
+                            <span class="text-slate-200" id="opponentDisplay">Opponent HC</span>
+                            <button onclick="openMatchSettingsModal()" class="text-slate-400 hover:text-white" title="Edit Teams">
+                                <i data-lucide="edit-3" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SCOREBOARD -->
+                <div class="flex items-center gap-2 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                    <div class="text-center">
+                        <div class="text-[8px] text-slate-400 font-bold uppercase">HOME</div>
+                        <div class="flex items-center gap-0.5">
+                            <button onclick="adjustScore('home', -1)" class="text-[10px] text-slate-400 hover:text-white px-0.5">-</button>
+                            <span class="text-sm font-black text-blue-400" id="homeScore">0</span>
+                            <button onclick="adjustScore('home', 1)" class="text-[10px] text-slate-400 hover:text-white px-0.5">+</button>
+                        </div>
+                    </div>
+                    <span class="text-slate-600 font-bold text-xs">:</span>
+                    <div class="text-center">
+                        <div class="text-[8px] text-slate-400 font-bold uppercase">AWAY</div>
+                        <div class="flex items-center gap-0.5">
+                            <button onclick="adjustScore('away', -1)" class="text-[10px] text-slate-400 hover:text-white px-0.5">-</button>
+                            <span class="text-sm font-black text-rose-400" id="awayScore">0</span>
+                            <button onclick="adjustScore('away', 1)" class="text-[10px] text-slate-400 hover:text-white px-0.5">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTROLS & MATCH TIMER -->
+                <div class="flex items-center gap-1.5 ml-auto">
+                    <!-- QUARTER -->
+                    <select id="quarterSelect" onchange="onQuarterChange()" class="bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-200 px-1.5 py-1 rounded-lg outline-none cursor-pointer">
+                        <option value="Q1">Q1</option>
+                        <option value="Q2">Q2</option>
+                        <option value="Q3">Q3</option>
+                        <option value="Q4">Q4</option>
+                        <option value="OT">OT</option>
+                    </select>
+
+                    <!-- FORMATION -->
+                    <select id="formationSelect" onchange="changeFormation()" class="bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-200 px-1.5 py-1 rounded-lg outline-none cursor-pointer">
+                        <option value="433">4-3-3</option>
+                        <option value="343">3-4-3</option>
+                        <option value="442">4-4-2</option>
+                        <option value="532">5-3-2</option>
+                        <option value="352">3-5-2</option>
+                    </select>
+
+                    <!-- MATCH CLOCK -->
+                    <div class="bg-slate-950 border border-slate-800 px-2.5 py-0.5 rounded-lg font-mono text-lg font-black text-emerald-400 tracking-wider text-center min-w-[75px]" id="clockDisplay">
+                        00:00
+                    </div>
+
+                    <!-- START / PAUSE -->
+                    <button id="startBtn" onclick="toggleMatchTimer()" class="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs transition shadow active:scale-95">
+                        <i data-lucide="play" class="w-3 h-3 fill-current"></i>
+                        <span>START</span>
+                    </button>
+
+                    <!-- END MATCH -->
+                    <button onclick="endMatch()" class="bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 p-1 rounded-lg transition" title="End Match">
+                        <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                    </button>
+
+                    <!-- ROSTER MODAL -->
+                    <button onclick="openRosterModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded-lg border border-slate-700 text-xs font-semibold flex items-center gap-1" title="Manage Squad">
+                        <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Roster (22)</span>
+                    </button>
+                </div>
+
+            </div>
+        </header>
+
+        <!-- SPECIAL FUNCTION BAR: PC, GOAL, UNDO SUB, UNDO GOAL, LEGEND & VIEW SWITCH -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-1.5 flex flex-wrap items-center justify-between gap-1.5 shadow-md">
+            
+            <div class="flex items-center gap-1.5">
+                <!-- PENALTY CORNER 40S BUTTON ("PC") -->
+                <button onclick="startPenaltyCorner40s()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg transition flex items-center gap-1 shadow active:scale-95">
+                    <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                    <span>PC (40s)</span>
+                </button>
+
+                <!-- GOAL CELEBRATION BUTTON ("GOAL") -->
+                <button onclick="triggerGoalCelebration()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs px-2.5 py-1 rounded-lg transition flex items-center gap-1 shadow active:scale-95">
+                    <i data-lucide="party-popper" class="w-3.5 h-3.5"></i>
+                    <span>GOAL (40s)</span>
+                </button>
+
+                <!-- UNDO GOAL BUTTON -->
+                <button id="undoGoalBtn" onclick="undoLastGoal()" class="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-xs px-2 py-1 rounded-lg font-bold transition flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                    <span>Undo Goal</span>
+                </button>
+
+                <!-- UNDO LAST SUB BUTTON -->
+                <button id="undoSubBtn" onclick="undoLastSubstitution()" class="bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs px-2 py-1 rounded-lg font-bold transition flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i data-lucide="undo-2" class="w-3 h-3"></i>
+                    <span>Undo Sub</span>
+                </button>
+            </div>
+
+            <!-- SPECIAL EVENT BANNER -->
+            <div id="specialStatusBanner" class="hidden flex items-center gap-1.5 bg-slate-950 border px-2.5 py-0.5 rounded-lg text-xs font-bold">
+                <span id="specialStatusDot" class="w-2 h-2 rounded-full animate-ping"></span>
+                <span id="specialStatusText" class="text-slate-200">ACTIVE EVENT</span>
+                <span id="pcCountdownDisplay" class="font-mono text-sm font-black text-amber-400 ml-1">40s</span>
+                <button onclick="resumeFromSpecialEvent()" class="ml-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-1.5 py-0.5 rounded text-[9px] uppercase font-black">
+                    Resume
+                </button>
+            </div>
+
+            <!-- POSITION COLOR LEGEND -->
+            <div class="hidden md:flex items-center gap-2 text-[10px] font-bold px-1">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> GK</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span> DEF</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> MID</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-500"></span> FWD</span>
+            </div>
+
+            <!-- VIEW TAB SWITCHER -->
+            <div class="flex gap-1 text-xs">
+                <button id="tabTacticsBtn" onclick="switchView('tactics')" class="px-2.5 py-1 rounded-lg font-bold transition bg-blue-600 text-white flex items-center gap-1">
+                    <i data-lucide="layout" class="w-3.5 h-3.5"></i>
+                    Dashboard
+                </button>
+                <button id="tabReportBtn" onclick="switchView('report')" class="px-2.5 py-1 rounded-lg font-bold transition text-slate-400 hover:text-white flex items-center gap-1">
+                    <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
+                    Report
+                </button>
+            </div>
+        </div>
+
+        <!-- MAIN DASHBOARD -->
+        <main id="tacticsView" class="flex flex-col gap-2">
+
+            <!-- MIDDLE SECTION: 2 COLUMNS (LEFT: RESERVE PLAYERS | RIGHT: TACTICAL PITCH) -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
+
+                <!-- LEFT COLUMN: RESERVE PLAYERS (VERTICAL BENCH) -->
+                <div class="md:col-span-4 lg:col-span-3 bg-slate-900 border border-slate-800 rounded-xl p-2 shadow-md flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-800">
+                            <h2 class="font-black text-xs text-amber-400 uppercase tracking-wider flex items-center gap-1">
+                                <i data-lucide="armchair" class="w-3.5 h-3.5"></i>
+                                RESERVE PLAYERS
+                            </h2>
+                            <span class="text-[10px] bg-slate-800 text-slate-300 font-bold px-1.5 py-0.5 rounded" id="benchCount">7 Ready</span>
+                        </div>
+
+                        <!-- VERTICAL BENCH LIST -->
+                        <div id="benchGrid" class="flex flex-col gap-1.5 max-h-[460px] sm:max-h-[500px] overflow-y-auto pr-0.5">
+                            <!-- POPULATED VIA JS -->
+                        </div>
+                    </div>
+
+                    <!-- ACTIVE CARDS IN RESERVES BOX -->
+                    <div class="mt-2 pt-1.5 border-t border-slate-800">
+                        <div class="flex justify-between items-center mb-0.5">
+                            <span class="font-bold text-[11px] text-rose-400 flex items-center gap-1">
+                                <i data-lucide="alert-triangle" class="w-3 h-3"></i> ACTIVE CARDS
+                            </span>
+                            <span class="text-[8px] text-emerald-400 font-medium">*Auto-returns</span>
+                        </div>
+                        <div id="cardSuspensionList" class="space-y-1 max-h-[85px] overflow-y-auto pr-0.5 min-h-[25px]">
+                            <div class="text-[10px] text-slate-500 italic py-0.5 text-center" id="noSuspensionsText">No active cards</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT COLUMN: TACTICAL PITCH -->
+                <div class="md:col-span-8 lg:col-span-9 bg-slate-900 border border-slate-800 rounded-xl p-2 shadow-md flex flex-col">
+                    <div class="flex items-center justify-between mb-1 px-0.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <h2 class="font-black text-xs text-slate-200 uppercase tracking-wider">TACTICAL PITCH</h2>
+                            <span class="text-[10px] text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded font-mono" id="onFieldCount">11 Players</span>
+                        </div>
+                        <div class="text-[9px] text-slate-400 italic">
+                            *Drag player icons to adjust pitch positions
+                        </div>
+                    </div>
+
+                    <!-- TURF FIELD -->
+                    <div class="hockey-turf rounded-lg w-full ipad-pitch-height" id="pitchContainer">
+                        <!-- Pitch Lines -->
+                        <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-white/80 pointer-events-none"></div>
+                        <div class="absolute inset-x-0 top-[23%] h-[1px] border-b border-dashed border-white/60 pointer-events-none"></div>
+                        <div class="absolute inset-x-0 bottom-[23%] h-[1px] border-b border-dashed border-white/60 pointer-events-none"></div>
+                        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 sm:w-20 sm:h-20 border-2 border-white/80 rounded-full pointer-events-none"></div>
+                        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 bg-white rounded-full pointer-events-none"></div>
+
+                        <!-- Goals -->
+                        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-20 sm:w-24 h-2 bg-white/30 border-2 border-white rounded-b-md pointer-events-none"></div>
+                        <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-20 sm:w-24 h-2 bg-white/30 border-2 border-white rounded-t-md pointer-events-none"></div>
+
+                        <!-- D Circles -->
+                        <div class="shooting-circle-top"></div>
+                        <div class="shooting-circle-top-inner"></div>
+                        <div class="shooting-circle-bottom"></div>
+                        <div class="shooting-circle-bottom-inner"></div>
+
+                        <!-- DYNAMIC PLAYER TOKENS -->
+                        <div id="pitchPlayers" class="absolute inset-0"></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BOTTOM SECTION: 5 BATCH SUBSTITUTION SLOTS IN 1 SINGLE ROW -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-2 shadow-md flex flex-col gap-1.5">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+                    <div class="flex items-center gap-1.5">
+                        <h2 class="font-black text-xs text-blue-400 uppercase tracking-wider flex items-center gap-1">
+                            <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+                            BATCH SUBSTITUTIONS
+                        </h2>
+                        <span class="text-[9px] text-slate-400 hidden sm:inline">(Select field & reserve players to fill slots, then click SUB)</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="autoSuggestBatchSubs()" class="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] px-2 py-0.5 rounded font-bold transition flex items-center gap-1">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> Auto Fill
+                        </button>
+                        <button onclick="clearBatchSlots()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] px-2 py-0.5 rounded font-bold transition">
+                            Clear Slots
+                        </button>
+                        <button onclick="executeAllSubstitutions()" class="bg-blue-600 hover:bg-blue-500 text-white text-[10px] px-2.5 py-0.5 rounded-lg font-black transition shadow flex items-center gap-1 active:scale-95">
+                            <i data-lucide="refresh-cw" class="w-3 h-3"></i> EXECUTE ALL SUBS
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5 SLOTS ALIGNED IN 1 SINGLE ROW (grid-cols-5) -->
+                <div class="grid grid-cols-5 gap-1.5" id="batchSlotsContainer">
+                    <!-- 5 SLOTS GENERATED VIA JS -->
+                </div>
+            </div>
+
+        </main>
+
+        <!-- REPORT & LOGS VIEW -->
+        <div id="reportView" class="grid grid-cols-1 lg:grid-cols-12 gap-3 hidden">
+            
+            <!-- SUB LOG -->
+            <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-xl flex flex-col">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-bold text-xs text-slate-200 flex items-center gap-1.5">
+                        <i data-lucide="history" class="w-3.5 h-3.5 text-slate-400"></i>
+                        SUBSTITUTION HISTORY
+                    </h3>
+                </div>
+                <div id="subLogContainer" class="space-y-1.5 max-h-[380px] overflow-y-auto pr-0.5 flex-1">
+                    <div class="text-xs text-slate-500 italic py-4 text-center">No substitutions logged yet</div>
+                </div>
+            </div>
+
+            <!-- PLAYING TIME REPORT TABLE -->
+            <div class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                    <div>
+                        <h3 class="font-bold text-sm text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            Match Playing Time & Performance Report (22 Squad)
+                        </h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Real-time breakdown of stints, total minutes, entries, goals, and cards</p>
+                    </div>
+                    <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs transition flex items-center gap-1 self-start sm:self-auto">
+                        <i data-lucide="download" class="w-3 h-3"></i>
+                        EXPORT CSV
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-800">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-950 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-800">
+                            <tr>
+                                <th class="p-2">#</th>
+                                <th class="p-2">Player</th>
+                                <th class="p-2">Pos</th>
+                                <th class="p-2">Status</th>
+                                <th class="p-2 text-center">Cur Stint</th>
+                                <th class="p-2 text-center">Total Time</th>
+                                <th class="p-2 text-center">% Game</th>
+                                <th class="p-2 text-center">Entries</th>
+                                <th class="p-2 text-center">Goals/Cards</th>
+                                <th class="p-2 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportTableBody" class="divide-y divide-slate-800/60 font-medium">
+                            <!-- POPULATED VIA JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- MODAL: MANAGE ROSTER -->
+    <div id="rosterModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl">
+            <div class="p-3 border-b border-slate-800 flex justify-between items-center">
+                <div>
+                    <h3 class="font-bold text-slate-200 text-sm flex items-center gap-1.5">
+                        <i data-lucide="users" class="w-4 h-4 text-blue-400"></i>
+                        Manage Squad Roster (22 Players)
+                    </h3>
+                    <p class="text-[10px] text-slate-400">Edit names, numbers, positions, and status (FIELD, BENCH, or DNP)</p>
+                </div>
+                <button onclick="closeRosterModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-3 overflow-y-auto space-y-1.5 flex-1" id="rosterEditList">
+                <!-- EDITABLE LIST -->
+            </div>
+            <div class="p-3 border-t border-slate-800 flex justify-between items-center bg-slate-950/50">
+                <button onclick="addNewPlayer()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-2.5 py-1 rounded-lg text-xs flex items-center gap-1">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Player
+                </button>
+                <div class="flex gap-2">
+                    <button onclick="resetDefaultRoster()" class="text-xs text-rose-400 hover:text-rose-300 font-medium px-2 py-1">Reset Defaults</button>
+                    <button onclick="closeRosterModal()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1 rounded-lg text-xs">Save & Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: MATCH SETTINGS -->
+    <div id="matchSettingsModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-sm p-3.5 shadow-2xl space-y-3">
+            <h3 class="font-bold text-slate-200 text-sm flex items-center gap-1.5">
+                <i data-lucide="settings" class="w-4 h-4 text-blue-400"></i>
+                Match Settings
+            </h3>
+            <div class="space-y-2 text-xs">
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Our Team Name</label>
+                    <input type="text" id="teamNameInput" value="SSBJ Thunderbolts" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-200 focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Opponent Name</label>
+                    <input type="text" id="opponentInput" value="Opponent HC" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-200 focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="closeMatchSettingsModal()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1 rounded-lg text-xs">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINERS -->
+    <div id="toastContainer" class="fixed bottom-3 right-3 z-50 flex flex-col gap-1.5 pointer-events-none"></div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        /* =========================================================
+           DATA STRUCTURES & DEFAULT SQUAD (22 PLAYERS)
+        ========================================================= */
+        const DEFAULT_PLAYERS = [
+            { id: 1, number: 1, name: "Ahmad GK", position: "GK", status: "FIELD", slotIndex: 0 },
+            { id: 2, number: 2, name: "Chai Def 1", position: "DEF", status: "FIELD", slotIndex: 1 },
+            { id: 3, number: 3, name: "Devan Def 2", position: "DEF", status: "FIELD", slotIndex: 2 },
+            { id: 4, number: 4, name: "Razak Def 3", position: "DEF", status: "FIELD", slotIndex: 3 },
+            { id: 5, number: 5, name: "Lim Def 4", position: "DEF", status: "FIELD", slotIndex: 4 },
+            { id: 6, number: 6, name: "Saran Mid 1", position: "MID", status: "FIELD", slotIndex: 5 },
+            { id: 7, number: 7, name: "Hafiz Mid 2", position: "MID", status: "FIELD", slotIndex: 6 },
+            { id: 8, number: 8, name: "Kumar Mid 3", position: "MID", status: "FIELD", slotIndex: 7 },
+            { id: 9, number: 9, name: "Faizal Fwd 1", position: "FWD", status: "FIELD", slotIndex: 8 },
+            { id: 10, number: 10, name: "Zul Fwd 2", position: "FWD", status: "FIELD", slotIndex: 9 },
+            { id: 11, number: 11, name: "Danial Fwd 3", position: "FWD", status: "FIELD", slotIndex: 10 },
+
+            { id: 12, number: 12, name: "Muthu Sub GK", position: "GK", status: "BENCH", slotIndex: null },
+            { id: 13, number: 13, name: "Sub Mid 1", position: "MID", status: "BENCH", slotIndex: null },
+            { id: 14, number: 14, name: "Sub Fwd 1", position: "FWD", status: "BENCH", slotIndex: null },
+            { id: 15, number: 15, name: "Sub Def 1", position: "DEF", status: "BENCH", slotIndex: null },
+            { id: 16, number: 16, name: "Sub Mid 2", position: "MID", status: "BENCH", slotIndex: null },
+            { id: 17, number: 17, name: "Sub Fwd 2", position: "FWD", status: "BENCH", slotIndex: null },
+            { id: 18, number: 18, name: "Sub Def 2", position: "DEF", status: "BENCH", slotIndex: null },
+
+            { id: 19, number: 19, name: "Hariz (DNP)", position: "MID", status: "DNP", slotIndex: null },
+            { id: 20, number: 20, name: "Hakim (DNP)", position: "FWD", status: "DNP", slotIndex: null },
+            { id: 21, number: 21, name: "Syamim (DNP)", position: "DEF", status: "DNP", slotIndex: null },
+            { id: 22, number: 22, name: "Arif (DNP)", position: "FWD", status: "DNP", slotIndex: null }
+        ];
+
+        let players = [];
+        let matchSeconds = 0;
+        let isMatchRunning = false;
+        let matchTimerInterval = null;
+
+        // 5 BATCH SUBSTITUTION SLOTS IN 1 SINGLE ROW
+        let batchSubSlots = [
+            { id: 0, outPlayer: null, inPlayer: null },
+            { id: 1, outPlayer: null, inPlayer: null },
+            { id: 2, outPlayer: null, inPlayer: null },
+            { id: 3, outPlayer: null, inPlayer: null },
+            { id: 4, outPlayer: null, inPlayer: null }
+        ];
+        let activeSlotIndex = 0;
+
+        let substitutionLog = [];
+        let goalLog = []; // LOG UNTUK UNDO GOAL
+        let score = { home: 0, away: 0 };
+
+        let isDragging = false;
+
+        // SPECIAL EVENTS (PC 40S & GOAL 40S)
+        let specialEventTimerInterval = null;
+        let pcCountdownSeconds = 40;
+        let activeSpecialEvent = null;
+
+        /* =========================================================
+           POSITION COLOR SCHEMES
+        ========================================================= */
+        function getPositionColor(position) {
+            switch (position) {
+                case 'GK':
+                    return {
+                        bg: 'bg-amber-600',
+                        border: 'border-amber-300',
+                        text: 'text-amber-300',
+                        badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                    };
+                case 'DEF':
+                    return {
+                        bg: 'bg-blue-600',
+                        border: 'border-blue-300',
+                        text: 'text-blue-300',
+                        badge: 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                    };
+                case 'MID':
+                    return {
+                        bg: 'bg-emerald-600',
+                        border: 'border-emerald-300',
+                        text: 'text-emerald-300',
+                        badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                    };
+                case 'FWD':
+                    return {
+                        bg: 'bg-purple-600',
+                        border: 'border-purple-300',
+                        text: 'text-purple-300',
+                        badge: 'bg-purple-500/20 text-purple-300 border-purple-500/30'
+                    };
+                default:
+                    return {
+                        bg: 'bg-slate-700',
+                        border: 'border-slate-400',
+                        text: 'text-slate-300',
+                        badge: 'bg-slate-800 text-slate-300 border-slate-700'
+                    };
+            }
+        }
+
+        /* =========================================================
+           INITIALIZATION
+        ========================================================= */
+        function initApp() {
+            players = DEFAULT_PLAYERS.map(p => ({
+                ...p,
+                totalSeconds: 0,
+                currentStintSeconds: 0,
+                entries: p.status === 'FIELD' ? 1 : 0,
+                exits: 0,
+                goals: 0,
+                greenCards: 0,
+                yellowCards: 0,
+                redCards: 0,
+                cardTimeRemaining: 0,
+                cardType: null,
+                cardOriginalSlot: null,
+                customX: null,
+                customY: null
+            }));
+
+            goalLog = [];
+            substitutionLog = [];
+
+            renderAll();
+            lucide.createIcons();
+        }
+
+        /* =========================================================
+           SPECIAL FUNCTIONS: PC (40S) & GOAL (40S COUNTDOWN)
+        ========================================================= */
+        function startPenaltyCorner40s() {
+            pauseMatch();
+
+            activeSpecialEvent = 'PC';
+            pcCountdownSeconds = 40;
+
+            const banner = document.getElementById('specialStatusBanner');
+            const dot = document.getElementById('specialStatusDot');
+            const statusText = document.getElementById('specialStatusText');
+            const display = document.getElementById('pcCountdownDisplay');
+
+            banner.className = "flex items-center gap-1.5 bg-slate-950 border border-amber-500/60 px-2.5 py-0.5 rounded-lg text-xs font-bold";
+            dot.className = "w-2 h-2 rounded-full bg-amber-500 animate-ping";
+            statusText.innerText = "PENALTY CORNER (40s)";
+            display.innerText = `${pcCountdownSeconds}s`;
+            banner.classList.remove('hidden');
+
+            if (specialEventTimerInterval) clearInterval(specialEventTimerInterval);
+
+            specialEventTimerInterval = setInterval(() => {
+                pcCountdownSeconds--;
+                display.innerText = `${pcCountdownSeconds}s`;
+
+                if (pcCountdownSeconds <= 0) {
+                    clearInterval(specialEventTimerInterval);
+                    display.innerText = "0s - READY!";
+                    showToast('PC 40s Countdown Finished! Resume match when ball is pushed.', 'warning');
+                }
+            }, 1000);
+
+            showToast('Match Clock PAUSED for PC 40s Countdown', 'info');
+        }
+
+        function triggerGoalCelebration() {
+            pauseMatch();
+
+            activeSpecialEvent = 'GOAL';
+            pcCountdownSeconds = 40;
+
+            const banner = document.getElementById('specialStatusBanner');
+            const dot = document.getElementById('specialStatusDot');
+            const statusText = document.getElementById('specialStatusText');
+            const display = document.getElementById('pcCountdownDisplay');
+
+            banner.className = "flex items-center gap-1.5 bg-slate-950 border border-indigo-500/60 px-2.5 py-0.5 rounded-lg text-xs font-bold";
+            dot.className = "w-2 h-2 rounded-full bg-indigo-500 animate-ping";
+            statusText.innerText = "GOAL CELEBRATION (40s)";
+            display.innerText = `${pcCountdownSeconds}s`;
+            banner.classList.remove('hidden');
+
+            if (specialEventTimerInterval) clearInterval(specialEventTimerInterval);
+
+            specialEventTimerInterval = setInterval(() => {
+                pcCountdownSeconds--;
+                display.innerText = `${pcCountdownSeconds}s`;
+
+                if (pcCountdownSeconds <= 0) {
+                    clearInterval(specialEventTimerInterval);
+                    display.innerText = "0s - RESTART!";
+                    showToast('Goal 40s Countdown Finished! Resume match.', 'warning');
+                }
+            }, 1000);
+
+            showToast('Goal Celebration! Match Clock PAUSED (40s)', 'success');
+        }
+
+        function resumeFromSpecialEvent() {
+            if (specialEventTimerInterval) clearInterval(specialEventTimerInterval);
+            document.getElementById('specialStatusBanner').classList.add('hidden');
+            activeSpecialEvent = null;
+
+            startMatch();
+            showToast('Match Resumed!', 'info');
+        }
+
+        /* =========================================================
+           VIEW SWITCHING
+        ========================================================= */
+        function switchView(tab) {
+            const tacticsView = document.getElementById('tacticsView');
+            const reportView = document.getElementById('reportView');
+            const tabTacticsBtn = document.getElementById('tabTacticsBtn');
+            const tabReportBtn = document.getElementById('tabReportBtn');
+
+            if (tab === 'tactics') {
+                tacticsView.classList.remove('hidden');
+                reportView.classList.add('hidden');
+                tabTacticsBtn.className = "px-2.5 py-1 rounded-lg font-bold transition bg-blue-600 text-white flex items-center gap-1";
+                tabReportBtn.className = "px-2.5 py-1 rounded-lg font-bold transition text-slate-400 hover:text-white flex items-center gap-1";
+            } else {
+                tacticsView.classList.add('hidden');
+                reportView.classList.remove('hidden');
+                tabTacticsBtn.className = "px-2.5 py-1 rounded-lg font-bold transition text-slate-400 hover:text-white flex items-center gap-1";
+                tabReportBtn.className = "px-2.5 py-1 rounded-lg font-bold transition bg-blue-600 text-white flex items-center gap-1";
+            }
+            renderAll();
+        }
+
+        /* =========================================================
+           TIME FORMATTING
+        ========================================================= */
+        function formatMMSS(totalSecs) {
+            totalSecs = Math.max(0, Math.floor(totalSecs || 0));
+            const m = Math.floor(totalSecs / 60);
+            const s = totalSecs % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        /* =========================================================
+           MATCH TIMER CONTROLS
+        ========================================================= */
+        function toggleMatchTimer() {
+            if (isMatchRunning) {
+                pauseMatch();
+            } else {
+                if (activeSpecialEvent) {
+                    resumeFromSpecialEvent();
+                } else {
+                    startMatch();
+                }
+            }
+        }
+
+        function startMatch() {
+            if (isMatchRunning) return;
+            isMatchRunning = true;
+
+            const btn = document.getElementById('startBtn');
+            btn.className = "flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs transition shadow active:scale-95";
+            btn.innerHTML = `<i data-lucide="pause" class="w-3 h-3 fill-current"></i><span>PAUSE</span>`;
+            lucide.createIcons();
+
+            matchTimerInterval = setInterval(() => {
+                matchSeconds++;
+
+                players.forEach(p => {
+                    if (p.status === 'FIELD') {
+                        p.totalSeconds++;
+                        p.currentStintSeconds++;
+                    } else if (p.status === 'CARD' && p.cardTimeRemaining > 0) {
+                        p.cardTimeRemaining--;
+                        
+                        if (p.cardTimeRemaining === 0) {
+                            p.status = 'FIELD';
+                            if (p.cardOriginalSlot !== null && p.cardOriginalSlot !== undefined) {
+                                p.slotIndex = p.cardOriginalSlot;
+                            }
+                            p.cardType = null;
+                            showToast(`Card suspension ended! #${p.number} ${p.name} returned to field!`, 'success');
+                        }
+                    }
+                });
+
+                renderClockAndTimers();
+            }, 1000);
+
+            showToast('Match timer started', 'info');
+        }
+
+        function pauseMatch() {
+            if (!isMatchRunning) return;
+            isMatchRunning = false;
+
+            clearInterval(matchTimerInterval);
+
+            const btn = document.getElementById('startBtn');
+            btn.className = "flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs transition shadow active:scale-95";
+            btn.innerHTML = `<i data-lucide="play" class="w-3 h-3 fill-current"></i><span>START</span>`;
+            lucide.createIcons();
+
+            showToast('Match timer paused', 'info');
+        }
+
+        function endMatch() {
+            pauseMatch();
+            showToast('Match ended. Playing time report ready.', 'success');
+            renderAll();
+        }
+
+        function onQuarterChange() {
+            const q = document.getElementById('quarterSelect').value;
+            showToast(`Switched to ${q}`, 'info');
+        }
+
+        function renderClockAndTimers() {
+            document.getElementById('clockDisplay').innerText = formatMMSS(matchSeconds);
+            renderPitch();
+            renderBench();
+            renderBatchSlots();
+            renderReportTable();
+            renderSuspensions();
+        }
+
+        /* =========================================================
+           FORMATIONS & LOCATIONS
+        ========================================================= */
+        function getFormationPositions(formation) {
+            const map = {
+                "433": [
+                    { x: 50, y: 91 },
+                    { x: 18, y: 76 }, { x: 38, y: 78 }, { x: 62, y: 78 }, { x: 82, y: 76 },
+                    { x: 28, y: 52 }, { x: 50, y: 56 }, { x: 72, y: 52 },
+                    { x: 22, y: 24 }, { x: 50, y: 18 }, { x: 78, y: 24 }
+                ],
+                "343": [
+                    { x: 50, y: 91 },
+                    { x: 25, y: 76 }, { x: 50, y: 80 }, { x: 75, y: 76 },
+                    { x: 16, y: 52 }, { x: 38, y: 56 }, { x: 62, y: 56 }, { x: 84, y: 52 },
+                    { x: 22, y: 24 }, { x: 50, y: 18 }, { x: 78, y: 24 }
+                ],
+                "442": [
+                    { x: 50, y: 91 },
+                    { x: 18, y: 76 }, { x: 38, y: 78 }, { x: 62, y: 78 }, { x: 82, y: 76 },
+                    { x: 18, y: 50 }, { x: 38, y: 54 }, { x: 62, y: 54 }, { x: 82, y: 50 },
+                    { x: 35, y: 22 }, { x: 65, y: 22 }
+                ],
+                "532": [
+                    { x: 50, y: 91 },
+                    { x: 14, y: 76 }, { x: 32, y: 78 }, { x: 50, y: 82 }, { x: 68, y: 78 }, { x: 86, y: 76 },
+                    { x: 28, y: 52 }, { x: 50, y: 56 }, { x: 72, y: 52 },
+                    { x: 35, y: 22 }, { x: 65, y: 22 }
+                ],
+                "352": [
+                    { x: 50, y: 91 },
+                    { x: 25, y: 76 }, { x: 50, y: 80 }, { x: 75, y: 76 },
+                    { x: 14, y: 52 }, { x: 32, y: 56 }, { x: 50, y: 52 }, { x: 68, y: 56 }, { x: 86, y: 52 },
+                    { x: 35, y: 22 }, { x: 65, y: 22 }
+                ]
+            };
+            return map[formation] || map["433"];
+        }
+
+        function changeFormation() {
+            players.forEach(p => { p.customX = null; p.customY = null; });
+            renderPitch();
+        }
+
+        /* =========================================================
+           RENDER PITCH (DENGAN TOKEN PEMAIN LEBIH BESAR & BUTANG GOAL ⚽)
+        ========================================================= */
+        function renderPitch() {
+            const container = document.getElementById('pitchPlayers');
+            container.innerHTML = '';
+
+            const formation = document.getElementById('formationSelect').value;
+            const positions = getFormationPositions(formation);
+            const activeOnField = players.filter(p => p.status === 'FIELD');
+
+            document.getElementById('onFieldCount').innerText = `${activeOnField.length} Players`;
+
+            activeOnField.forEach((player, idx) => {
+                let slotIdx = player.slotIndex;
+                if (slotIdx === null || slotIdx === undefined) {
+                    slotIdx = idx;
+                    player.slotIndex = slotIdx;
+                }
+
+                const defaultPos = positions[slotIdx] || { x: 50, y: 50 };
+                const posX = player.customX !== null ? player.customX : defaultPos.x;
+                const posY = player.customY !== null ? player.customY : defaultPos.y;
+
+                const posTheme = getPositionColor(player.position);
+
+                const token = document.createElement('div');
+                token.id = `player-token-${player.id}`;
+                token.className = `player-token absolute rounded-xl p-1 flex flex-col items-center justify-between select-none text-center shadow-lg border-2 ${posTheme.bg} ${posTheme.border} text-white`;
+
+                // Stint Warning
+                if (player.currentStintSeconds > 540) {
+                    token.classList.add('stint-warning', 'bg-rose-700', 'border-rose-400');
+                } else if (player.currentStintSeconds > 360) {
+                    token.classList.remove(posTheme.bg);
+                    token.classList.add('bg-amber-600', 'border-amber-300');
+                }
+
+                // Highlight if selected in batch slots
+                const isInBatchSlot = batchSubSlots.some(s => s.outPlayer && s.outPlayer.id === player.id);
+                if (isInBatchSlot) {
+                    token.classList.add('ring-4', 'ring-rose-500', 'scale-110', 'z-40');
+                }
+
+                // TOKEN SIZE: 80px X 80px FOR EASY TOUCH
+                token.style.left = `${posX}%`;
+                token.style.top = `${posY}%`;
+                token.style.transform = 'translate(-50%, -50%)';
+                token.style.width = '80px';
+                token.style.height = '80px';
+
+                // Card Badges
+                let cardBadgesHTML = '';
+                if (player.greenCards > 0 || player.yellowCards > 0 || player.redCards > 0) {
+                    cardBadgesHTML = `
+                        <div class="absolute -top-2 -left-2 flex gap-0.5 bg-slate-950/90 px-1 py-0.5 rounded border border-slate-700">
+                            ${player.greenCards > 0 ? `<span class="w-2 h-3 bg-emerald-500 rounded-xs inline-block"></span>` : ''}
+                            ${player.yellowCards > 0 ? `<span class="w-2 h-3 bg-amber-400 rounded-xs inline-block"></span>` : ''}
+                            ${player.redCards > 0 ? `<span class="w-2 h-3 bg-rose-600 rounded-xs inline-block"></span>` : ''}
+                        </div>
+                    `;
+                }
+
+                token.innerHTML = `
+                    ${cardBadgesHTML}
+
+                    <!-- PLAYER DETAILS & HUMAN ICON -->
+                    <div class="w-full pointer-events-none">
+                        <div class="flex justify-between items-center w-full px-0.5">
+                            <div class="flex items-center gap-1">
+                                <i data-lucide="user" class="w-3.5 h-3.5 text-white/90"></i>
+                                <span class="text-[11px] font-black leading-none">#${player.number}</span>
+                            </div>
+                            <span class="text-[8.5px] font-extrabold opacity-90 bg-slate-950/60 px-1 rounded">${player.position}</span>
+                        </div>
+                        <div class="text-[11px] font-extrabold truncate w-full mt-0.5 leading-tight">${player.name.split(' ')[0]}</div>
+                    </div>
+
+                    <!-- STINT TIMER -->
+                    <div class="text-[10px] font-mono font-bold bg-slate-950/80 px-1 py-0.5 rounded text-emerald-300 w-full truncate pointer-events-none leading-none">
+                        ${formatMMSS(player.currentStintSeconds)}
+                    </div>
+
+                    <!-- ACTION BUTTONS: GOAL (⚽) & CARDS (G, Y, R) LEBIH BESAR -->
+                    <div class="flex items-center justify-between w-full pt-1 border-t border-white/20">
+                        <button onclick="event.stopPropagation(); recordGoal(${player.id})" class="w-5 h-5 bg-indigo-600 hover:bg-indigo-500 rounded text-[10px] font-bold text-white shadow flex items-center justify-center transition active:scale-125" title="Score Goal (⚽)">
+                            ⚽
+                        </button>
+                        <button onclick="event.stopPropagation(); issueCard(${player.id}, 'green')" class="w-4 h-5 bg-emerald-500 hover:bg-emerald-400 rounded text-[9px] font-bold text-slate-950 shadow flex items-center justify-center" title="Green Card (2m)">
+                            G
+                        </button>
+                        <button onclick="event.stopPropagation(); issueCard(${player.id}, 'yellow')" class="w-4 h-5 bg-amber-400 hover:bg-amber-300 rounded text-[9px] font-bold text-slate-950 shadow flex items-center justify-center" title="Yellow Card (5m)">
+                            Y
+                        </button>
+                        <button onclick="event.stopPropagation(); issueCard(${player.id}, 'red')" class="w-4 h-5 bg-rose-600 hover:bg-rose-500 rounded text-[9px] font-bold text-white shadow flex items-center justify-center" title="Red Card">
+                            R
+                        </button>
+                    </div>
+                `;
+
+                setupTokenDragAndDrop(token, player);
+                container.appendChild(token);
+            });
+
+            lucide.createIcons();
+        }
+
+        /* =========================================================
+           DRAG AND DROP HANDLER
+        ========================================================= */
+        function setupTokenDragAndDrop(tokenEl, player) {
+            let startX = 0, startY = 0;
+            let initialX = 0, initialY = 0;
+            let hasMoved = false;
+
+            const onPointerDown = (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+
+                isDragging = true;
+                hasMoved = false;
+
+                startX = e.clientX || (e.touches && e.touches[0].clientX);
+                startY = e.clientY || (e.touches && e.touches[0].clientY);
+
+                const container = document.getElementById('pitchContainer');
+                const rect = container.getBoundingClientRect();
+
+                const curLeft = parseFloat(tokenEl.style.left) || 50;
+                const curTop = parseFloat(tokenEl.style.top) || 50;
+
+                initialX = curLeft;
+                initialY = curTop;
+
+                tokenEl.setPointerCapture(e.pointerId);
+
+                const onPointerMove = (moveEvt) => {
+                    if (!isDragging) return;
+
+                    const clientX = moveEvt.clientX || (moveEvt.touches && moveEvt.touches[0].clientX);
+                    const clientY = moveEvt.clientY || (moveEvt.touches && moveEvt.touches[0].clientY);
+
+                    const deltaX = clientX - startX;
+                    const deltaY = clientY - startY;
+
+                    if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
+                        hasMoved = true;
+                    }
+
+                    let newX = initialX + (deltaX / rect.width) * 100;
+                    let newY = initialY + (deltaY / rect.height) * 100;
+
+                    newX = Math.max(5, Math.min(95, newX));
+                    newY = Math.max(5, Math.min(95, newY));
+
+                    player.customX = newX;
+                    player.customY = newY;
+
+                    tokenEl.style.left = `${newX}%`;
+                    tokenEl.style.top = `${newY}%`;
+                };
+
+                const onPointerUp = (upEvt) => {
+                    isDragging = false;
+
+                    tokenEl.releasePointerCapture(e.pointerId);
+                    window.removeEventListener('pointermove', onPointerMove);
+                    window.removeEventListener('pointerup', onPointerUp);
+
+                    if (!hasMoved) {
+                        assignPlayerToActiveSlot(player);
+                    }
+                };
+
+                window.addEventListener('pointermove', onPointerMove);
+                window.addEventListener('pointerup', onPointerUp);
+            };
+
+            tokenEl.addEventListener('pointerdown', onPointerDown);
+        }
+
+        /* =========================================================
+           RENDER RESERVE PLAYERS (LEFT VERTICAL COLUMN)
+        ========================================================= */
+        function renderBench() {
+            const container = document.getElementById('benchGrid');
+            container.innerHTML = '';
+
+            const benchList = players.filter(p => p.status === 'BENCH');
+            document.getElementById('benchCount').innerText = `${benchList.length} Ready`;
+
+            if (benchList.length === 0) {
+                container.innerHTML = `<div class="text-[10px] text-slate-500 italic text-center py-2">No bench players</div>`;
+                return;
+            }
+
+            benchList.forEach(player => {
+                const isInBatchSlot = batchSubSlots.some(s => s.inPlayer && s.inPlayer.id === player.id);
+                const posTheme = getPositionColor(player.position);
+
+                const card = document.createElement('div');
+                card.className = `bg-slate-950 border rounded-lg p-1.5 cursor-pointer transition flex items-center justify-between ${
+                    isInBatchSlot ? 'border-emerald-500 bg-emerald-950/40 ring-2 ring-emerald-500' : 'border-slate-800 hover:border-slate-700'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-1.5">
+                        <div class="p-0.5 rounded bg-slate-900 border border-slate-800 flex items-center justify-center">
+                            <i data-lucide="user" class="w-3 h-3 text-slate-300"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-1">
+                                <span class="font-black text-xs text-slate-100">#${player.number}</span>
+                                <span class="font-bold text-xs text-slate-200 truncate max-w-[80px]">${player.name.split(' ')[0]}</span>
+                            </div>
+                            <div class="text-[8.5px] text-slate-500 font-mono">Played: ${formatMMSS(player.totalSeconds)}</div>
+                        </div>
+                    </div>
+                    <span class="text-[8.5px] font-extrabold px-1 py-0.2 rounded border ${posTheme.badge}">${player.position}</span>
+                `;
+
+                card.onclick = () => assignPlayerToActiveSlot(player);
+                container.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        /* =========================================================
+           BATCH SUBSTITUTION SLOTS LOGIC (1 SINGLE ROW)
+        ========================================================= */
+        function assignPlayerToActiveSlot(player) {
+            if (player.status === 'FIELD') {
+                batchSubSlots.forEach(slot => {
+                    if (slot.outPlayer && slot.outPlayer.id === player.id) slot.outPlayer = null;
+                });
+
+                let targetSlot = batchSubSlots[activeSlotIndex];
+                if (targetSlot.outPlayer) {
+                    const emptySlot = batchSubSlots.find(s => !s.outPlayer);
+                    if (emptySlot) targetSlot = emptySlot;
+                }
+                targetSlot.outPlayer = player;
+
+            } else if (player.status === 'BENCH') {
+                batchSubSlots.forEach(slot => {
+                    if (slot.inPlayer && slot.inPlayer.id === player.id) slot.inPlayer = null;
+                });
+
+                let targetSlot = batchSubSlots[activeSlotIndex];
+                if (targetSlot.inPlayer) {
+                    const emptySlot = batchSubSlots.find(s => !s.inPlayer);
+                    if (emptySlot) targetSlot = emptySlot;
+                }
+                targetSlot.inPlayer = player;
+            }
+
+            renderAll();
+        }
+
+        function renderBatchSlots() {
+            const container = document.getElementById('batchSlotsContainer');
+            container.innerHTML = '';
+
+            batchSubSlots.forEach((slot, idx) => {
+                const isActive = activeSlotIndex === idx;
+                const isReady = slot.outPlayer && slot.inPlayer;
+
+                const slotDiv = document.createElement('div');
+                slotDiv.className = `bg-slate-950 border-2 rounded-xl p-1.5 flex flex-col justify-between transition cursor-pointer ${
+                    isActive ? 'border-blue-500 ring-2 ring-blue-500/50 bg-blue-950/20' : isReady ? 'border-emerald-500/80 bg-emerald-950/10' : 'border-slate-800 hover:border-slate-700'
+                }`;
+
+                slotDiv.onclick = () => {
+                    activeSlotIndex = idx;
+                    renderBatchSlots();
+                };
+
+                slotDiv.innerHTML = `
+                    <div class="flex justify-between items-center mb-1 pb-0.5 border-b border-slate-800/80">
+                        <span class="text-[9px] font-black text-blue-400 uppercase tracking-wide">SLOT ${idx + 1}</span>
+                        ${slot.outPlayer || slot.inPlayer ? `
+                            <button onclick="event.stopPropagation(); clearSingleSlot(${idx})" class="text-[8px] text-rose-400 hover:text-rose-300 font-bold px-0.5 rounded">
+                                Clear
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    <div class="space-y-1 mb-1">
+                        <!-- OUT PLAYER -->
+                        <div class="bg-slate-900/90 border border-rose-500/30 rounded p-0.5 flex justify-between items-center text-[9px]">
+                            <span class="text-[7.5px] font-extrabold text-rose-400 uppercase">OUT</span>
+                            <span class="font-bold text-slate-200 truncate max-w-[65px]">
+                                ${slot.outPlayer ? `#${slot.outPlayer.number} ${slot.outPlayer.name.split(' ')[0]}` : '<span class="text-slate-600 italic">Field</span>'}
+                            </span>
+                        </div>
+
+                        <!-- IN PLAYER -->
+                        <div class="bg-slate-900/90 border border-emerald-500/30 rounded p-0.5 flex justify-between items-center text-[9px]">
+                            <span class="text-[7.5px] font-extrabold text-emerald-400 uppercase">IN</span>
+                            <span class="font-bold text-slate-200 truncate max-w-[65px]">
+                                ${slot.inPlayer ? `#${slot.inPlayer.number} ${slot.inPlayer.name.split(' ')[0]}` : '<span class="text-slate-600 italic">Bench</span>'}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- SUB BUTTON -->
+                    <button onclick="event.stopPropagation(); executeSingleSubstitution(${idx})" ${!isReady ? 'disabled' : ''} class="w-full bg-blue-600 hover:bg-blue-500 text-white text-[9px] font-black py-1 rounded transition shadow flex items-center justify-center gap-0.5 disabled:opacity-30 disabled:cursor-not-allowed">
+                        <i data-lucide="refresh-cw" class="w-2.5 h-2.5"></i>
+                        SUB
+                    </button>
+                `;
+
+                container.appendChild(slotDiv);
+            });
+
+            lucide.createIcons();
+        }
+
+        function clearSingleSlot(idx) {
+            batchSubSlots[idx].outPlayer = null;
+            batchSubSlots[idx].inPlayer = null;
+            renderAll();
+        }
+
+        function clearBatchSlots() {
+            batchSubSlots.forEach(s => { s.outPlayer = null; s.inPlayer = null; });
+            renderAll();
+        }
+
+        function executeSingleSubstitution(idx) {
+            const slot = batchSubSlots[idx];
+            if (!slot.outPlayer || !slot.inPlayer) return;
+
+            performSubstitutionSwap(slot.outPlayer, slot.inPlayer);
+
+            slot.outPlayer = null;
+            slot.inPlayer = null;
+
+            renderAll();
+        }
+
+        function executeAllSubstitutions() {
+            const readySlots = batchSubSlots.filter(s => s.outPlayer && s.inPlayer);
+            if (readySlots.length === 0) {
+                showToast('Please fill at least 1 substitution slot', 'warning');
+                return;
+            }
+
+            let count = 0;
+            readySlots.forEach(s => {
+                performSubstitutionSwap(s.outPlayer, s.inPlayer);
+                s.outPlayer = null;
+                s.inPlayer = null;
+                count++;
+            });
+
+            showToast(`Executed ${count} batch substitutions!`, 'success');
+            renderAll();
+        }
+
+        function performSubstitutionSwap(outPlayer, inPlayer) {
+            const outCustomX = outPlayer.customX;
+            const outCustomY = outPlayer.customY;
+            const outSlotIndex = outPlayer.slotIndex;
+            const outStintSecs = outPlayer.currentStintSeconds;
+
+            inPlayer.customX = outCustomX;
+            inPlayer.customY = outCustomY;
+            inPlayer.slotIndex = outSlotIndex;
+
+            outPlayer.slotIndex = null;
+            outPlayer.customX = null;
+            outPlayer.customY = null;
+            outPlayer.status = 'BENCH';
+            outPlayer.currentStintSeconds = 0;
+            outPlayer.exits++;
+
+            inPlayer.status = 'FIELD';
+            inPlayer.currentStintSeconds = 0;
+            inPlayer.entries++;
+
+            const quarter = document.getElementById('quarterSelect').value;
+
+            const subRecord = {
+                id: Date.now(),
+                time: formatMMSS(matchSeconds),
+                quarter: quarter,
+                outPlayerId: outPlayer.id,
+                inPlayerId: inPlayer.id,
+                outName: `#${outPlayer.number} ${outPlayer.name}`,
+                inName: `#${inPlayer.number} ${inPlayer.name}`,
+                savedOutSlot: outSlotIndex,
+                savedOutX: outCustomX,
+                savedOutY: outCustomY,
+                savedOutStintSecs: outStintSecs
+            };
+
+            substitutionLog.unshift(subRecord);
+        }
+
+        function autoSuggestBatchSubs() {
+            const fieldPlayers = players.filter(p => p.status === 'FIELD')
+                .sort((a, b) => b.currentStintSeconds - a.currentStintSeconds);
+            const benchPlayers = players.filter(p => p.status === 'BENCH')
+                .sort((a, b) => a.totalSeconds - b.totalSeconds);
+
+            clearBatchSlots();
+
+            let count = Math.min(5, Math.min(fieldPlayers.length, benchPlayers.length));
+            for (let i = 0; i < count; i++) {
+                batchSubSlots[i].outPlayer = fieldPlayers[i];
+                batchSubSlots[i].inPlayer = benchPlayers[i];
+            }
+
+            showToast(`Auto-filled ${count} substitution slots`, 'info');
+            renderAll();
+        }
+
+        /* =========================================================
+           UNDO LAST SUB
+        ========================================================= */
+        function undoLastSubstitution() {
+            if (substitutionLog.length === 0) {
+                showToast('No substitutions to undo', 'warning');
+                return;
+            }
+
+            const lastSub = substitutionLog.shift();
+            const outPlayer = players.find(p => p.id === lastSub.outPlayerId);
+            const inPlayer = players.find(p => p.id === lastSub.inPlayerId);
+
+            if (outPlayer && inPlayer) {
+                inPlayer.status = 'BENCH';
+                inPlayer.slotIndex = null;
+                inPlayer.customX = null;
+                inPlayer.customY = null;
+                inPlayer.entries = Math.max(0, inPlayer.entries - 1);
+
+                outPlayer.status = 'FIELD';
+                outPlayer.slotIndex = lastSub.savedOutSlot;
+                outPlayer.customX = lastSub.savedOutX;
+                outPlayer.customY = lastSub.savedOutY;
+                outPlayer.currentStintSeconds = lastSub.savedOutStintSecs;
+                outPlayer.exits = Math.max(0, outPlayer.exits - 1);
+
+                showToast(`Undid substitution: Returned #${outPlayer.number} to field`, 'success');
+            }
+
+            renderAll();
+        }
+
+        /* =========================================================
+           RECORD & UNDO GOALS
+        ========================================================= */
+        function recordGoal(playerId) {
+            const p = players.find(x => x.id === playerId);
+            if (!p) return;
+
+            p.goals++;
+            score.home++;
+
+            goalLog.unshift({
+                id: Date.now(),
+                playerId: p.id,
+                playerName: `#${p.number} ${p.name}`,
+                time: formatMMSS(matchSeconds),
+                quarter: document.getElementById('quarterSelect').value
+            });
+
+            triggerGoalCelebration();
+            showToast(`GOAL scored by #${p.number} ${p.name}!`, 'success');
+
+            renderAll();
+        }
+
+        function undoLastGoal() {
+            if (goalLog.length === 0) {
+                showToast('No goals to undo', 'warning');
+                return;
+            }
+
+            const lastGoal = goalLog.shift();
+            const scorer = players.find(p => p.id === lastGoal.playerId);
+
+            if (scorer) {
+                scorer.goals = Math.max(0, scorer.goals - 1);
+            }
+
+            score.home = Math.max(0, score.home - 1);
+
+            if (activeSpecialEvent === 'GOAL') {
+                if (specialEventTimerInterval) clearInterval(specialEventTimerInterval);
+                document.getElementById('specialStatusBanner').classList.add('hidden');
+                activeSpecialEvent = null;
+            }
+
+            showToast(`Undid last goal (${lastGoal ? lastGoal.playerName : 'Home Team'})`, 'info');
+            renderAll();
+        }
+
+        /* =========================================================
+           CARDS & CANCEL CARDS
+        ========================================================= */
+        function issueCard(playerId, cardType) {
+            const p = players.find(x => x.id === playerId);
+            if (!p) return;
+
+            p.cardOriginalSlot = p.slotIndex;
+            p.cardType = cardType;
+
+            if (cardType === 'green') {
+                p.greenCards++;
+                p.status = 'CARD';
+                p.cardTimeRemaining = 120;
+                showToast(`GREEN CARD: #${p.number} ${p.name} (2m)`, 'warning');
+            } else if (cardType === 'yellow') {
+                p.yellowCards++;
+                p.status = 'CARD';
+                p.cardTimeRemaining = 300;
+                showToast(`YELLOW CARD: #${p.number} ${p.name} (5m)`, 'warning');
+            } else if (cardType === 'red') {
+                p.redCards++;
+                p.status = 'CARD';
+                p.cardTimeRemaining = 999999;
+                showToast(`RED CARD: #${p.number} ${p.name} (Ejected)`, 'error');
+            }
+
+            batchSubSlots.forEach(s => {
+                if (s.outPlayer && s.outPlayer.id === p.id) s.outPlayer = null;
+            });
+
+            renderAll();
+        }
+
+        function cancelCard(playerId) {
+            const p = players.find(x => x.id === playerId);
+            if (!p) return;
+
+            if (p.cardType === 'green') p.greenCards = Math.max(0, p.greenCards - 1);
+            else if (p.cardType === 'yellow') p.yellowCards = Math.max(0, p.yellowCards - 1);
+            else if (p.cardType === 'red') p.redCards = Math.max(0, p.redCards - 1);
+
+            p.cardTimeRemaining = 0;
+            p.cardType = null;
+            p.status = 'FIELD';
+
+            if (p.cardOriginalSlot !== null && p.cardOriginalSlot !== undefined) {
+                p.slotIndex = p.cardOriginalSlot;
+            }
+
+            showToast(`Cancelled card penalty for #${p.number}`, 'success');
+            renderAll();
+        }
+
+        function renderSuspensions() {
+            const container = document.getElementById('cardSuspensionList');
+            const suspended = players.filter(p => p.status === 'CARD');
+
+            if (suspended.length === 0) {
+                container.innerHTML = `<div class="text-[10px] text-slate-500 italic py-0.5 text-center" id="noSuspensionsText">No active cards</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            suspended.forEach(p => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-950 border border-slate-800 rounded-lg p-1 flex justify-between items-center text-xs";
+                div.innerHTML = `
+                    <div class="flex items-center gap-1">
+                        <span class="w-1.5 h-2.5 rounded-xs inline-block ${
+                            p.cardTimeRemaining > 3000 ? 'bg-rose-600' : p.cardTimeRemaining > 150 ? 'bg-amber-400' : 'bg-emerald-500'
+                        }"></span>
+                        <span class="font-bold text-slate-200 text-[10px]">#${p.number} ${p.name.split(' ')[0]}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="font-mono text-amber-400 font-bold text-[10px]">
+                            ${p.cardTimeRemaining > 3000 ? 'OUT' : formatMMSS(p.cardTimeRemaining)}
+                        </span>
+                        <button onclick="cancelCard(${p.id})" class="bg-slate-800 text-rose-400 hover:text-white px-1 py-0.2 rounded text-[8px] font-bold border border-slate-700">
+                            Cancel
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        /* =========================================================
+           LOGS & REPORT TABLE
+        ========================================================= */
+        function renderLog() {
+            const container = document.getElementById('subLogContainer');
+            const undoBtn = document.getElementById('undoSubBtn');
+            const undoGoalBtn = document.getElementById('undoGoalBtn');
+
+            if (undoBtn) undoBtn.disabled = substitutionLog.length === 0;
+            if (undoGoalBtn) undoGoalBtn.disabled = goalLog.length === 0;
+
+            if (substitutionLog.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 italic py-4 text-center">No substitutions logged yet</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            substitutionLog.forEach(log => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-950 border border-slate-800/80 rounded-xl p-2.5 text-xs flex items-center justify-between";
+                div.innerHTML = `
+                    <div>
+                        <div class="text-slate-400 font-medium">
+                            <span class="text-blue-400 font-bold">${log.time}</span> (${log.quarter})
+                        </div>
+                        <div class="mt-1 flex items-center gap-2 font-semibold">
+                            <span class="text-rose-400">OUT: ${log.outName}</span>
+                            <i data-lucide="arrow-right" class="w-3 h-3 text-slate-600"></i>
+                            <span class="text-emerald-400">IN: ${log.inName}</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function renderReportTable() {
+            const container = document.getElementById('reportTableBody');
+            container.innerHTML = '';
+
+            const totalMatchSecs = Math.max(1, matchSeconds);
+
+            players.forEach(player => {
+                const pct = Math.min(100, Math.round((player.totalSeconds / totalMatchSecs) * 100));
+                const posTheme = getPositionColor(player.position);
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40 transition";
+
+                tr.innerHTML = `
+                    <td class="p-2 font-bold text-slate-400">#${player.number}</td>
+                    <td class="p-2 font-bold text-slate-200">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="user" class="w-3 h-3 text-slate-400"></i>
+                            <span>${player.name}</span>
+                        </div>
+                    </td>
+                    <td class="p-2">
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${posTheme.badge}">${player.position}</span>
+                    </td>
+                    <td class="p-2">
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                            player.status === 'FIELD' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                            player.status === 'CARD' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' :
+                            player.status === 'DNP' ? 'bg-slate-800/80 text-slate-500 border border-slate-700' :
+                            'bg-slate-800 text-slate-400'
+                        }">${player.status}</span>
+                    </td>
+                    <td class="p-2 text-center font-mono text-slate-300">${formatMMSS(player.currentStintSeconds)}</td>
+                    <td class="p-2 text-center font-mono font-bold text-blue-400">${formatMMSS(player.totalSeconds)}</td>
+                    <td class="p-2 text-center">
+                        <div class="flex items-center gap-1 justify-center">
+                            <div class="w-10 bg-slate-800 h-1 rounded-full overflow-hidden">
+                                <div class="bg-blue-500 h-full" style="width: ${pct}%"></div>
+                            </div>
+                            <span class="text-[9px] text-slate-400 font-mono">${pct}%</span>
+                        </div>
+                    </td>
+                    <td class="p-2 text-center text-slate-300">${player.entries}</td>
+                    <td class="p-2 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            ${player.goals > 0 ? `<span class="bg-emerald-500/20 text-emerald-300 px-1 rounded text-[9px] font-bold">⚽ ${player.goals}</span>` : ''}
+                            ${player.greenCards > 0 ? `<span class="bg-emerald-600 w-1.5 h-2.5 rounded-xs inline-block"></span>` : ''}
+                            ${player.yellowCards > 0 ? `<span class="bg-amber-400 w-1.5 h-2.5 rounded-xs inline-block"></span>` : ''}
+                            ${player.redCards > 0 ? `<span class="bg-rose-600 w-1.5 h-2.5 rounded-xs inline-block"></span>` : ''}
+                        </div>
+                    </td>
+                    <td class="p-2 text-right">
+                        <div class="flex justify-end gap-1">
+                            <button onclick="recordGoal(${player.id})" class="hover:bg-slate-800 p-0.5 rounded text-slate-400 hover:text-emerald-400">⚽</button>
+                            <button onclick="issueCard(${player.id}, 'green')" class="hover:bg-slate-800 px-1 py-0.5 rounded text-[9px] bg-emerald-600/30 text-emerald-300 font-bold">G</button>
+                            <button onclick="issueCard(${player.id}, 'yellow')" class="hover:bg-slate-800 px-1 py-0.5 rounded text-[9px] bg-amber-500/30 text-amber-300 font-bold">Y</button>
+                        </div>
+                    </td>
+                `;
+
+                container.appendChild(tr);
+            });
+
+            lucide.createIcons();
+        }
+
+        /* =========================================================
+           SCORE & SETTINGS
+        ========================================================= */
+        function adjustScore(team, delta) {
+            score[team] = Math.max(0, score[team] + delta);
+            document.getElementById('homeScore').innerText = score.home;
+            document.getElementById('awayScore').innerText = score.away;
+        }
+
+        function openMatchSettingsModal() {
+            document.getElementById('matchSettingsModal').classList.remove('hidden');
+        }
+
+        function closeMatchSettingsModal() {
+            const team = document.getElementById('teamNameInput').value;
+            const opp = document.getElementById('opponentInput').value;
+            document.getElementById('teamNameDisplay').innerText = team;
+            document.getElementById('opponentDisplay').innerText = opp;
+            document.getElementById('matchSettingsModal').classList.add('hidden');
+        }
+
+        /* =========================================================
+           ROSTER MANAGEMENT
+        ========================================================= */
+        function openRosterModal() {
+            renderRosterEditList();
+            document.getElementById('rosterModal').classList.remove('hidden');
+        }
+
+        function closeRosterModal() {
+            document.getElementById('rosterModal').classList.add('hidden');
+            renderAll();
+        }
+
+        function renderRosterEditList() {
+            const container = document.getElementById('rosterEditList');
+            container.innerHTML = '';
+
+            players.forEach((p, idx) => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-950 border border-slate-800 p-1.5 rounded-xl flex flex-wrap sm:flex-nowrap items-center gap-2";
+                div.innerHTML = `
+                    <span class="text-xs text-slate-500 font-mono w-5">${idx + 1}.</span>
+                    <input type="number" value="${p.number}" onchange="updatePlayerData(${p.id}, 'number', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-center text-xs font-bold text-blue-400">
+                    <input type="text" value="${p.name}" onchange="updatePlayerData(${p.id}, 'name', this.value)" class="flex-1 min-w-[120px] bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+                    <select onchange="updatePlayerData(${p.id}, 'position', this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+                        <option value="GK" ${p.position==='GK'?'selected':''}>GK</option>
+                        <option value="DEF" ${p.position==='DEF'?'selected':''}>DEF</option>
+                        <option value="MID" ${p.position==='MID'?'selected':''}>MID</option>
+                        <option value="FWD" ${p.position==='FWD'?'selected':''}>FWD</option>
+                    </select>
+                    <select onchange="updatePlayerData(${p.id}, 'status', this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold ${
+                        p.status === 'FIELD' ? 'text-emerald-400' : p.status === 'BENCH' ? 'text-amber-400' : 'text-slate-500'
+                    }">
+                        <option value="FIELD" ${p.status==='FIELD'?'selected':''}>FIELD</option>
+                        <option value="BENCH" ${p.status==='BENCH'?'selected':''}>BENCH</option>
+                        <option value="DNP" ${p.status==='DNP'?'selected':''}>DNP (Do Not Play)</option>
+                    </select>
+                    <button onclick="deletePlayer(${p.id})" class="text-rose-400 hover:text-rose-300 p-1 ml-auto sm:ml-0"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                `;
+                container.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function updatePlayerData(id, field, val) {
+            const p = players.find(x => x.id === id);
+            if (p) {
+                if (field === 'number') p.number = parseInt(val) || p.number;
+                else if (field === 'name') p.name = val;
+                else if (field === 'position') p.position = val;
+                else if (field === 'status') {
+                    p.status = val;
+                    if (val === 'DNP') {
+                        p.slotIndex = null;
+                        p.customX = null;
+                        p.customY = null;
+                    }
+                }
+            }
+        }
+
+        function addNewPlayer() {
+            const newId = Date.now();
+            players.push({
+                id: newId,
+                number: players.length + 1,
+                name: "New Player",
+                position: "MID",
+                status: "BENCH",
+                totalSeconds: 0,
+                currentStintSeconds: 0,
+                entries: 0,
+                exits: 0,
+                goals: 0,
+                greenCards: 0,
+                yellowCards: 0,
+                redCards: 0,
+                cardTimeRemaining: 0,
+                cardType: null,
+                slotIndex: null,
+                customX: null,
+                customY: null
+            });
+            renderRosterEditList();
+        }
+
+        function deletePlayer(id) {
+            players = players.filter(p => p.id !== id);
+            renderRosterEditList();
+        }
+
+        function resetDefaultRoster() {
+            initApp();
+            renderRosterEditList();
+            showToast('Squad reset to default 22 players', 'info');
+        }
+
+        /* =========================================================
+           CSV EXPORT
+        ========================================================= */
+        function exportCSV() {
+            let csv = "Number,Name,Position,Status,Current Stint,Total Time (MM:SS),Total Seconds,Entries,Exits,Goals,Green Cards,Yellow Cards,Red Cards\n";
+
+            players.forEach(p => {
+                csv += `"${p.number}","${p.name}","${p.position}","${p.status}","${formatMMSS(p.currentStintSeconds)}","${formatMMSS(p.totalSeconds)}",${p.totalSeconds},${p.entries},${p.exits},${p.goals},${p.greenCards},${p.yellowCards},${p.redCards}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `hockey_match_report_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('CSV Report exported successfully!', 'success');
+        }
+
+        /* =========================================================
+           TOAST NOTIFICATIONS
+        ========================================================= */
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const bgClass = type === 'success' ? 'bg-emerald-600' :
+                            type === 'warning' ? 'bg-amber-600' :
+                            type === 'error' ? 'bg-rose-600' : 'bg-blue-600';
+
+            toast.className = `${bgClass} text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 transform transition-all duration-300 pointer-events-auto`;
+            toast.innerHTML = `<span>${msg}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 2300);
+            }, 2300);
+        }
+
+        /* =========================================================
+           MAIN RENDER PIPELINE
+        ========================================================= */
+        function renderAll() {
+            renderPitch();
+            renderBench();
+            renderBatchSlots();
+            renderSuspensions();
+            renderLog();
+            renderReportTable();
+        }
+
+        window.onload = () => {
+            initApp();
+        };
+    </script>
+</body>
+</html>
